@@ -179,6 +179,19 @@ describe('commands', () => {
     expect(reasonOf(await send(cmdMsg(cmd())))).toBe('not-bound');
   });
 
+  it.each(['scroll-down', 'back'] as const)('rejects %s when the bound tab moves to another window and stays active', async (action) => {
+    chrome.active.set(1, 8);
+    chrome.tabsById.get(7)!.windowId = 2;
+    chrome.active.set(2, 7);
+
+    const reply = await send(cmdMsg(cmd(action)));
+    expect(statusOf(reply)).toBe('rejected');
+    expect(reasonOf(reply)).toBe('page-changed');
+    expect(chrome.executed).toHaveLength(0);
+    expect(chrome.goBacks).toHaveLength(0);
+    expect(chrome.store.has(BINDING_KEY)).toBe(false);
+  });
+
   it('drops the binding when the tab changes, navigates elsewhere, loads, or loses permission', async () => {
     const cases: Array<[string, () => void, string]> = [
       ['other origin', () => { chrome.tabsById.get(7)!.url = 'https://example.com/'; }, 'page-changed'],

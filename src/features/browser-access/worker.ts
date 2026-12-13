@@ -109,7 +109,8 @@ export function createWorker(api: ChromeLike, options: { now?: () => number } = 
     let tab;
     try { tab = await api.tabs.get(stored.tabId); } catch { return drop('tab-closed'); }
     if (now() >= deadline) return result(cmd.id, 'rejected', 'expired');
-    const activeTabs = await api.tabs.query({ active: true, windowId: tab.windowId ?? stored.windowId });
+    if (tab.windowId !== stored.windowId) return drop('page-changed');
+    const activeTabs = await api.tabs.query({ active: true, windowId: stored.windowId });
     if (now() >= deadline) return result(cmd.id, 'rejected', 'expired');
     if (tab.status !== 'complete' || !tab.url || !sameOrigin(tab.url, stored.origin) || !activeTabs.some((candidate) => candidate.id === stored.tabId)) return drop('page-changed');
     const granted = await api.permissions.contains({ origins: [`${stored.origin}/*`] });
